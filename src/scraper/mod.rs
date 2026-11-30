@@ -64,12 +64,7 @@ impl ScraperImpl {
         }
     }
 
-    pub async fn try_get_mirrors(
-        &self,
-        client: &Client,
-        slug: &str,
-        episode: f64,
-    ) -> Result<Vec<String>, Box<dyn Error>> {
+    pub async fn try_get_mirrors(&self, client: &Client, slug: &str, episode: f64) -> Vec<String> {
         match self {
             Self::AnimeAv1Scraper => AnimeAv1Scraper::try_get_mirrors(client, slug, episode).await,
         }
@@ -88,10 +83,6 @@ pub trait Scraper {
         progress: Arc<AtomicUsize>,
     ) -> Result<Vec<Anime>, Box<dyn Error>>;
     async fn try_get_episodes(client: &Client, slug: &str) -> Result<Vec<f64>, Box<dyn Error>>;
-    async fn try_get_mirrors(
-        client: &Client,
-        slug: &str,
-        episode: f64,
-    ) -> Result<Vec<String>, Box<dyn Error>>;
+    async fn try_get_mirrors(client: &Client, slug: &str, episode: f64) -> Vec<String>;
     fn pages() -> usize;
 }

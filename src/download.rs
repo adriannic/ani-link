@@ -28,6 +28,7 @@ impl Download {
     }
 
     pub fn current(&self) -> MutexGuard<'_, Option<DownloadToken>> {
+        #[allow(clippy::expect_used)]
         self.current.lock().expect("Couldn't lock mutex")
     }
 

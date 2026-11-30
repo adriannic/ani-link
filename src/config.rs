@@ -1,6 +1,6 @@
 use std::fs::File;
 use std::io::Write;
-use std::{error::Error, str::FromStr};
+use std::str::FromStr;
 
 use dirs::config_dir;
 use figment::{
@@ -38,31 +38,32 @@ impl Default for Config {
 }
 
 impl Config {
-    pub fn init() -> Result<Self, Box<dyn Error>> {
-        let mut config_path = config_dir().expect("Config path not found");
-        config_path.push("ani-link.toml");
+    pub fn init() -> Self {
+        let config_path = config_dir().unwrap_or_default().join("ani-link.toml");
 
         let config: Self = Figment::from(Serialized::defaults(Self::default()))
-            .merge(Toml::file(config_path.clone()))
-            .extract()?;
+            .merge(Toml::file(config_path))
+            .extract()
+            .unwrap_or_default();
 
-        config.save()?;
+        config.save();
 
         set_locale(&config.locale.to_string().to_lowercase());
 
-        Ok(config)
+        config
     }
 
-    pub fn save(&self) -> Result<(), Box<dyn Error>> {
-        let mut config_path = config_dir().expect("Config path not found");
-        config_path.push("ani-link.toml");
+    pub fn save(&self) {
+        let config_path = config_dir().map(|path| path.join("ani-link.toml"));
+        let conf_str = toml::to_string(&self).ok();
 
-        let conf_str = toml::to_string(&self)?;
-        File::create(config_path)
-            .and_then(|mut file| file.write_all(conf_str.as_bytes()))
-            .ok();
-
-        Ok(())
+        if let Some(path) = config_path
+            && let Some(conf) = conf_str
+        {
+            File::create(path)
+                .and_then(|mut file| file.write_all(conf.as_bytes()))
+                .ok();
+        }
     }
 
     pub fn theme(&self) -> iced::Theme {

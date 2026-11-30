@@ -25,21 +25,16 @@ impl ListQueryState {
                 scraper
                     .try_search(&client, progress)
                     .await
-                    .expect("Couldn't retrieve the list of animes")
+                    .unwrap_or_default()
             }),
             progress2,
         )
     }
 
-    pub fn get(self) -> Self {
+    pub fn get_list(self) -> Vec<Anime> {
         match self {
-            Self::Obtaining(handle, progress) => Self::Obtained(
-                Handle::current()
-                    .block_on(handle)
-                    .expect("Thread couldn't be joined"),
-                progress,
-            ),
-            Self::Obtained(..) => self,
+            Self::Obtaining(handle, ..) => Handle::current().block_on(handle).unwrap_or_default(),
+            Self::Obtained(list, ..) => list,
         }
     }
 }

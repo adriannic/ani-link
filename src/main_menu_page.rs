@@ -13,6 +13,7 @@ use iced::{
     time::{self, Duration},
     widget::{Id, Space, column, container, operation::focus, rich_text, span, text},
 };
+use log::debug;
 use reqwest::Client;
 use rust_i18n::t;
 use strum_macros::EnumIter;
@@ -174,14 +175,7 @@ impl Page for MainMenuPage {
 
                     let anime_list = mem::take(&mut self.anime_list);
 
-                    let anime_list = match anime_list {
-                        ListQueryState::Obtaining(..) => anime_list.get(),
-                        ListQueryState::Obtained(..) => anime_list,
-                    };
-
-                    let ListQueryState::Obtained(anime_list, _) = anime_list else {
-                        panic!("Should not happen");
-                    };
+                    let anime_list = anime_list.get_list();
 
                     let filtered_list = anime_list.clone();
 
@@ -241,14 +235,7 @@ impl Page for MainMenuPage {
             if self.waiting && progress.load(Ordering::Relaxed) == self.config.scraper.pages() {
                 let anime_list = mem::take(&mut self.anime_list);
 
-                let anime_list = match anime_list {
-                    ListQueryState::Obtaining(..) => anime_list.get(),
-                    ListQueryState::Obtained(..) => anime_list,
-                };
-
-                let ListQueryState::Obtained(anime_list, _) = anime_list else {
-                    panic!("Should not happen");
-                };
+                let anime_list = anime_list.get_list();
 
                 let filtered_list = anime_list.clone();
 
@@ -272,7 +259,8 @@ impl Page for MainMenuPage {
                 AppUpdate::None
             }
         } else {
-            panic!("main menu event handler called for non main menu event")
+            debug!("main menu event handler called for non main menu event");
+            AppUpdate::None
         }
     }
 

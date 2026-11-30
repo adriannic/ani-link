@@ -1,6 +1,6 @@
 [package]
 name = "ani-link"
-version = "0.4.8"
+version = "0.4.9"
 edition = "2024"
 license = "MIT"
 description = "A scraper I created just for fun."
@@ -22,36 +22,50 @@ panic = "abort"
 strip = true
 
 [lints.clippy]
-correctness = "warn"
-suspicious = "warn"
-complexity = "warn"
-perf = "warn"
-style = "warn"
-pedantic = "warn"
-nursery = "warn"
+pedantic = { level = "deny", priority = -1 }
+nursery = { level = "deny", priority = -1 }
+unwrap_used = "deny"
+expect_used = "deny"
+indexing_slicing = "deny"
+arithmetic_side_effects = "deny"
+unreachable = "deny"
+unimplemented = "deny"
+unchecked_time_subtraction = "deny"
+todo = "deny"
+string_slice = "deny"
+panic_in_result_fn = "deny"
+panic = "deny"
+exit = "deny"
+as_conversions = "deny"
+correctness = { level = "warn", priority = -1 }
+suspicious = { level = "warn", priority = -1 }
+complexity = { level = "warn", priority = -1 }
+perf = { level = "warn", priority = -1 }
+style = { level = "warn", priority = -1 }
 
 [target.'x86_64-pc-windows-gnu'.dependencies]
-libmpv2 = { version = "6.0.0", features = ["build_libmpv"] }
+libmpv2 = { version = "7.0.1", features = ["build_libmpv"] }
 
 [dependencies]
 atomic_float = "1.1.0"
-bytes = "1.12.1"
+bytes = "1.12.2"
 colors-transform = "0.2.11"
 dirs = "7.0.0"
 figment = { version = "0.10.19", features = ["toml"] }
 iced = { version = "0.14.0", features = ["image", "advanced", "tokio"] }
 image = "0.25.10"
 itertools = "0.15.0"
-libmpv2 = "6.0.0"
-notify-rust = "4.18.0"
+libmpv2 = "7.0.1"
+log = "0.4.35"
+notify-rust = "4.19.0"
 rayon = "1.12.0"
-regex = "1.13.1"
+regex = "1.13.2"
 reqwest = { version = "0.13.5", features = ["cookies", "blocking"] }
 rust-fuzzy-search = "0.1.1"
-rust-i18n = "4.2.2"
+rust-i18n = "4.2.4"
 serde = { version = "1.0.229", features = ["serde_derive"] }
 strum = "0.28.0"
 strum_macros = "0.28.0"
 time = "0.3.55"
-tokio = { version = "1.53.1", features = ["full"] }
-toml = "1.1.6"
+tokio = { version = "1.54.1", features = ["full"] }
+toml = "1.2.3"

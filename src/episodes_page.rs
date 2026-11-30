@@ -14,7 +14,7 @@ use crate::{
     scraper::anime::Anime,
     search_page::SearchPage,
 };
-use dirs::{config_dir, state_dir};
+use dirs::state_dir;
 use iced::{
     Element, Event, Length, Padding, Subscription, Task,
     alignment::Horizontal,
@@ -148,14 +148,12 @@ impl Page for EpisodesPage {
                     let anime = self.anime.clone();
                     let scraper = self.config.scraper;
                     let client = self.client.clone();
-                    let episode = self.episodes[self.selected];
+                    let episode = self.episodes.get(self.selected).unwrap_or(&0f64).to_owned();
 
                     AppUpdate::Task(Task::perform(
                         async move {
-                            let mirrors = scraper
-                                .try_get_mirrors(&client, &anime.names[1], episode)
-                                .await
-                                .unwrap();
+                            let mirrors =
+                                scraper.try_get_mirrors(&client, &anime.slug, episode).await;
 
                             (Action::Play, mirrors)
                         },
@@ -166,31 +164,26 @@ impl Page for EpisodesPage {
                 }
                 Message::KeyPressed(key) => match key.as_ref() {
                     Key::Character("j") | Key::Named(ArrowDown) => {
-                        if self.selected < self.episodes.len() - 1 {
-                            self.selected += 1;
-                            return AppUpdate::Task(self.scroll_to_index());
-                        }
-                        AppUpdate::None
+                        self.selected = self
+                            .selected
+                            .saturating_add(1)
+                            .clamp(0, self.episodes.len());
+                        AppUpdate::Task(self.scroll_to_index())
                     }
                     Key::Character("k") | Key::Named(ArrowUp) => {
-                        if self.selected > 0 {
-                            self.selected -= 1;
-                            return AppUpdate::Task(self.scroll_to_index());
-                        }
-                        AppUpdate::None
+                        self.selected = self.selected.saturating_sub(1);
+                        AppUpdate::Task(self.scroll_to_index())
                     }
                     Key::Character("l") | Key::Named(ArrowRight | Enter) => {
                         let anime = self.anime.clone();
                         let scraper = self.config.scraper;
                         let client = self.client.clone();
-                        let episode = self.episodes[self.selected];
+                        let episode = self.episodes.get(self.selected).unwrap_or(&0f64).to_owned();
 
                         AppUpdate::Task(Task::perform(
                             async move {
-                                let mirrors = scraper
-                                    .try_get_mirrors(&client, &anime.names[1], episode)
-                                    .await
-                                    .unwrap();
+                                let mirrors =
+                                    scraper.try_get_mirrors(&client, &anime.slug, episode).await;
 
                                 (Action::Play, mirrors)
                             },
@@ -200,9 +193,9 @@ impl Page for EpisodesPage {
                         ))
                     }
                     Key::Character("d") => {
-                        let name = self.anime.names[0].clone();
-                        let slug = self.anime.names[1].clone();
-                        let episode = self.episodes[self.selected];
+                        let name = self.anime.title.clone();
+                        let slug = self.anime.slug.clone();
+                        let episode = self.episodes.get(self.selected).unwrap_or(&0f64).to_owned();
 
                         let _ = Notification::new()
                             .summary("Ani-link")
@@ -225,14 +218,12 @@ impl Page for EpisodesPage {
                         let anime = self.anime.clone();
                         let scraper = self.config.scraper;
                         let client = self.client.clone();
-                        let episode = self.episodes[self.selected];
+                        let episode = self.episodes.get(self.selected).unwrap_or(&0f64).to_owned();
 
                         AppUpdate::Task(Task::perform(
                             async move {
-                                let mirrors = scraper
-                                    .try_get_mirrors(&client, &anime.names[1], episode)
-                                    .await
-                                    .unwrap();
+                                let mirrors =
+                                    scraper.try_get_mirrors(&client, &anime.slug, episode).await;
 
                                 (Action::Stream, mirrors)
                             },
@@ -289,7 +280,7 @@ impl EpisodesPage {
             return Task::none();
         }
 
-        #[allow(clippy::cast_precision_loss)]
+        #[allow(clippy::cast_precision_loss, clippy::as_conversions)]
         let offset = self.selected as f32 / list_len as f32;
 
         snap_to(
@@ -321,25 +312,42 @@ impl EpisodesPage {
             thread::spawn(move || {
                 let mut sent = false;
                 let mirror = mirror_clone;
-                let mpv = Mpv::new().unwrap();
+                #[allow(clippy::expect_used)]
+                let mpv = Mpv::new().expect("Couldn't create mpv instance");
 
-                let mut watch_later = state_dir().or_else(config_dir).unwrap();
-                watch_later.push("mpv/watch_later");
-                let watch_later = watch_later.as_path().to_str().unwrap();
+                #[allow(clippy::unwrap_used)]
+                let watch_later = state_dir()
+                    .map(|path| {
+                        path.join("mpv/watch_later")
+                            .as_path()
+                            .to_str()
+                            .unwrap()
+                            .to_owned()
+                    })
+                    .unwrap();
 
+                #[allow(clippy::unwrap_used)]
                 mpv.set_property("osc", true).unwrap();
+                #[allow(clippy::unwrap_used)]
                 mpv.set_property("watch-later-directory", watch_later)
                     .unwrap();
+                #[allow(clippy::unwrap_used)]
                 mpv.set_property("input-default-bindings", true).unwrap();
+                #[allow(clippy::unwrap_used)]
                 mpv.set_property("force-window", true).unwrap();
+                #[allow(clippy::unwrap_used)]
                 mpv.set_property("keep-open", "no").unwrap();
+                #[allow(clippy::unwrap_used)]
                 mpv.set_property("resume-playback", "yes").unwrap();
+                #[allow(clippy::unwrap_used)]
                 mpv.set_property("idle", "no").unwrap();
+                #[allow(clippy::unwrap_used)]
                 mpv.set_property(
                     "save-position-on-quit",
                     if save_on_quit { "yes" } else { "no" },
                 )
                 .unwrap();
+                #[allow(clippy::unwrap_used)]
                 mpv.command("loadfile", &[&mirror, "replace"]).unwrap();
                 loop {
                     if let Some(Ok(event)) = mpv.wait_event(-1.0) {
@@ -368,6 +376,7 @@ impl EpisodesPage {
                         }
                     }
                 }
+                #[allow(clippy::unwrap_used)]
                 mpv.command("quit", &[]).unwrap();
             });
 

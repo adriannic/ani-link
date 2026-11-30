@@ -50,7 +50,7 @@ pub struct App {
 impl Default for App {
     #[allow(clippy::too_many_lines)]
     fn default() -> Self {
-        let config: Config = Config::init().expect("Couldn't initialize config");
+        let config: Config = Config::init();
         let config2 = config.clone();
 
         let client = Client::builder()
@@ -74,11 +74,22 @@ impl Default for App {
         let download = Arc::new(Download::new(tx));
         let download2 = download.clone();
 
-        let progress_re = Regex::new(r"([0-9.].*)%").unwrap();
+        #[allow(clippy::expect_used)]
+        let progress_re = Regex::new("([0-9.].*)%").expect("Regex failed to compile");
 
         let handle = Handle::current();
 
         thread::spawn(move || {
+            #[allow(clippy::expect_used)]
+            let video_dir = video_dir()
+                .map(|path| {
+                    #[allow(clippy::expect_used)]
+                    path.into_os_string()
+                        .into_string()
+                        .expect("Video path could not be converted to string")
+                })
+                .expect("Unable to retrieve video directory");
+
             while let Ok(download_token) = rx.recv() {
                 download.progress().store(0.0, Ordering::Relaxed);
                 *download.current() = Some(download_token.clone());
@@ -94,7 +105,6 @@ impl Default for App {
                         .scraper
                         .try_get_mirrors(&client, &slug, episode)
                         .await
-                        .expect("Couldn't get mirrors")
                 });
 
                 let mirrors = mirrors
@@ -121,40 +131,44 @@ impl Default for App {
                     #[cfg(target_os = "windows")]
                     command.creation_flags(0x08000000);
 
-                    let mut process = command
+                    let maybe_process = command
                         .arg(mirror)
                         .arg("--no-check-certificates")
                         .arg("--newline")
                         .arg("--output")
                         .arg(format!(
-                            "{}/ani-link/{slug}/{slug}-{episode}.%(ext)s",
-                            video_dir()
-                                .expect("Video path not found")
-                                .into_os_string()
-                                .into_string()
-                                .expect("Video path could not be converted to string"),
+                            "{video_dir}/ani-link/{slug}/{slug}-{episode}.%(ext)s",
                         ))
                         .stdout(Stdio::piped())
                         .stderr(Stdio::null())
-                        .spawn()
-                        .expect("couldn't run yt-dlp");
+                        .spawn();
 
-                    let stdout = process.stdout.as_mut().unwrap();
-                    let reader = BufReader::new(stdout);
+                    if let Ok(mut process) = maybe_process {
+                        if let Some(stdout) = process.stdout.as_mut() {
+                            let reader = BufReader::new(stdout);
 
-                    for line in reader.lines() {
-                        let line = line.unwrap();
-                        let maybe_progress = progress_re.captures_iter(&line).find_map(|c| {
-                            let progress = c.get(1)?.as_str();
-                            progress.parse::<f32>().ok()
-                        });
+                            for line in reader.lines() {
+                                if let Ok(line) = line {
+                                    let maybe_progress =
+                                        progress_re.captures_iter(&line).find_map(|c| {
+                                            let progress = c.get(1)?.as_str();
+                                            progress.parse::<f32>().ok()
+                                        });
 
-                        if let Some(progress) = maybe_progress {
-                            download.progress().store(progress, Ordering::Relaxed);
+                                    if let Some(progress) = maybe_progress {
+                                        download.progress().store(progress, Ordering::Relaxed);
+                                    }
+                                } else {
+                                    return false;
+                                }
+                            }
+
+                            return process.wait().is_ok();
                         }
+                        return false;
                     }
 
-                    process.wait().is_ok()
+                    false
                 });
 
                 if success {
@@ -260,6 +274,7 @@ impl App {
     fn update(&mut self, message: Message) -> Task<Message> {
         if let Message::Download(tokens) = message {
             for token in tokens {
+                #[allow(clippy::expect_used)]
                 self.download
                     .tx()
                     .send(token)

@@ -130,7 +130,7 @@ impl Page for OptionsPage {
                         Some(self.config.locale.to_string()),
                         |selected| {
                             app::Message::Options(Message::UpdateLocale(
-                                selected.parse::<Locales>().expect("Shouldn't happen"),
+                                selected.parse::<Locales>().unwrap_or_default(),
                             ))
                         }
                     ),
@@ -140,7 +140,7 @@ impl Page for OptionsPage {
                         Some(self.config.scraper.to_string()),
                         |selected| {
                             app::Message::Options(Message::UpdateScraper(
-                                selected.parse::<ScraperImpl>().expect("Shouldn't happen"),
+                                selected.parse::<ScraperImpl>().unwrap_or_default(),
                             ))
                         }
                     ),
@@ -156,7 +156,7 @@ impl Page for OptionsPage {
                         Some(self.config.theme.to_string()),
                         |selected| {
                             app::Message::Options(Message::UpdateTheme(
-                                selected.parse::<Themes>().expect("Shouldn't happen"),
+                                selected.parse::<Themes>().unwrap_or_default(),
                             ))
                         }
                     ),
@@ -367,82 +367,8 @@ impl Page for OptionsPage {
                             self.config.palette = self.theme().palette().into();
                             AppUpdate::None
                         }
-                        Options::Background(channel) => {
-                            match channel {
-                                Channel::Red(_) => {
-                                    let v = self.config.palette.0.background.r;
-                                    self.config.palette.0.background.r =
-                                        (v + 1.0 / 255.0).clamp(0.0, 1.0);
-                                }
-                                Channel::Green(_) => {
-                                    let v = self.config.palette.0.background.g;
-                                    self.config.palette.0.background.g =
-                                        (v + 1.0 / 255.0).clamp(0.0, 1.0);
-                                }
-                                Channel::Blue(_) => {
-                                    let v = self.config.palette.0.background.b;
-                                    self.config.palette.0.background.b =
-                                        (v + 1.0 / 255.0).clamp(0.0, 1.0);
-                                }
-                                Channel::Alpha(_) => {
-                                    let v = self.config.palette.0.background.a;
-                                    self.config.palette.0.background.a =
-                                        (v + 1.0 / 255.0).clamp(0.0, 1.0);
-                                }
-                            }
-                            self.config.theme = Themes::Custom;
-                            AppUpdate::None
-                        }
-                        Options::Text(channel) => {
-                            match channel {
-                                Channel::Red(_) => {
-                                    let v = self.config.palette.0.text.r;
-                                    self.config.palette.0.text.r =
-                                        (v + 1.0 / 255.0).clamp(0.0, 1.0);
-                                }
-                                Channel::Green(_) => {
-                                    let v = self.config.palette.0.text.g;
-                                    self.config.palette.0.text.g =
-                                        (v + 1.0 / 255.0).clamp(0.0, 1.0);
-                                }
-                                Channel::Blue(_) => {
-                                    let v = self.config.palette.0.text.b;
-                                    self.config.palette.0.text.b =
-                                        (v + 1.0 / 255.0).clamp(0.0, 1.0);
-                                }
-                                Channel::Alpha(_) => {
-                                    let v = self.config.palette.0.text.a;
-                                    self.config.palette.0.text.a =
-                                        (v + 1.0 / 255.0).clamp(0.0, 1.0);
-                                }
-                            }
-                            self.config.theme = Themes::Custom;
-                            AppUpdate::None
-                        }
-                        Options::Primary(channel) => {
-                            match channel {
-                                Channel::Red(_) => {
-                                    let v = self.config.palette.0.primary.r;
-                                    self.config.palette.0.primary.r =
-                                        (v + 1.0 / 255.0).clamp(0.0, 1.0);
-                                }
-                                Channel::Green(_) => {
-                                    let v = self.config.palette.0.primary.g;
-                                    self.config.palette.0.primary.g =
-                                        (v + 1.0 / 255.0).clamp(0.0, 1.0);
-                                }
-                                Channel::Blue(_) => {
-                                    let v = self.config.palette.0.primary.b;
-                                    self.config.palette.0.primary.b =
-                                        (v + 1.0 / 255.0).clamp(0.0, 1.0);
-                                }
-                                Channel::Alpha(_) => {
-                                    let v = self.config.palette.0.primary.a;
-                                    self.config.palette.0.primary.a =
-                                        (v + 1.0 / 255.0).clamp(0.0, 1.0);
-                                }
-                            }
-                            self.config.theme = Themes::Custom;
+                        Options::Background(_) | Options::Text(_) | Options::Primary(_) => {
+                            self.adjust(1);
                             AppUpdate::None
                         }
                     },
@@ -465,82 +391,8 @@ impl Page for OptionsPage {
                             self.config.palette = self.theme().palette().into();
                             AppUpdate::None
                         }
-                        Options::Background(channel) => {
-                            match channel {
-                                Channel::Red(_) => {
-                                    let v = self.config.palette.0.background.r;
-                                    self.config.palette.0.background.r =
-                                        (v - 1.0 / 255.0).clamp(0.0, 1.0);
-                                }
-                                Channel::Green(_) => {
-                                    let v = self.config.palette.0.background.g;
-                                    self.config.palette.0.background.g =
-                                        (v - 1.0 / 255.0).clamp(0.0, 1.0);
-                                }
-                                Channel::Blue(_) => {
-                                    let v = self.config.palette.0.background.b;
-                                    self.config.palette.0.background.b =
-                                        (v - 1.0 / 255.0).clamp(0.0, 1.0);
-                                }
-                                Channel::Alpha(_) => {
-                                    let v = self.config.palette.0.background.a;
-                                    self.config.palette.0.background.a =
-                                        (v - 1.0 / 255.0).clamp(0.0, 1.0);
-                                }
-                            }
-                            self.config.theme = Themes::Custom;
-                            AppUpdate::None
-                        }
-                        Options::Text(channel) => {
-                            match channel {
-                                Channel::Red(_) => {
-                                    let v = self.config.palette.0.text.r;
-                                    self.config.palette.0.text.r =
-                                        (v - 1.0 / 255.0).clamp(0.0, 1.0);
-                                }
-                                Channel::Green(_) => {
-                                    let v = self.config.palette.0.text.g;
-                                    self.config.palette.0.text.g =
-                                        (v - 1.0 / 255.0).clamp(0.0, 1.0);
-                                }
-                                Channel::Blue(_) => {
-                                    let v = self.config.palette.0.text.b;
-                                    self.config.palette.0.text.b =
-                                        (v - 1.0 / 255.0).clamp(0.0, 1.0);
-                                }
-                                Channel::Alpha(_) => {
-                                    let v = self.config.palette.0.text.a;
-                                    self.config.palette.0.text.a =
-                                        (v - 1.0 / 255.0).clamp(0.0, 1.0);
-                                }
-                            }
-                            self.config.theme = Themes::Custom;
-                            AppUpdate::None
-                        }
-                        Options::Primary(channel) => {
-                            match channel {
-                                Channel::Red(_) => {
-                                    let v = self.config.palette.0.primary.r;
-                                    self.config.palette.0.primary.r =
-                                        (v - 1.0 / 255.0).clamp(0.0, 1.0);
-                                }
-                                Channel::Green(_) => {
-                                    let v = self.config.palette.0.primary.g;
-                                    self.config.palette.0.primary.g =
-                                        (v - 1.0 / 255.0).clamp(0.0, 1.0);
-                                }
-                                Channel::Blue(_) => {
-                                    let v = self.config.palette.0.primary.b;
-                                    self.config.palette.0.primary.b =
-                                        (v - 1.0 / 255.0).clamp(0.0, 1.0);
-                                }
-                                Channel::Alpha(_) => {
-                                    let v = self.config.palette.0.primary.a;
-                                    self.config.palette.0.primary.a =
-                                        (v - 1.0 / 255.0).clamp(0.0, 1.0);
-                                }
-                            }
-                            self.config.theme = Themes::Custom;
+                        Options::Background(_) | Options::Text(_) | Options::Primary(_) => {
+                            self.adjust(-1);
                             AppUpdate::None
                         }
                     },
@@ -551,7 +403,7 @@ impl Page for OptionsPage {
                             ListQueryState::spawn(self.config.scraper, mem::take(&mut self.client))
                         };
 
-                        self.config.save().expect("Couldn't save config");
+                        self.config.save();
 
                         AppUpdate::Page(Box::new(MainMenuPage {
                             config: mem::take(&mut self.config),
@@ -592,5 +444,54 @@ impl Page for OptionsPage {
 
     fn theme(&self) -> iced::Theme {
         self.config.theme()
+    }
+}
+
+impl OptionsPage {
+    #[allow(clippy::suboptimal_flops)]
+    fn adjust(&mut self, delta: i8) {
+        let step = 1.0 / 255.0;
+        let d = f32::from(delta);
+        let p = &mut self.config.palette.0;
+        match &self.selection {
+            Options::Background(Channel::Red(_)) => {
+                p.background.r = (p.background.r + d * step).clamp(0.0, 1.0);
+            }
+            Options::Background(Channel::Green(_)) => {
+                p.background.g = (p.background.g + d * step).clamp(0.0, 1.0);
+            }
+            Options::Background(Channel::Blue(_)) => {
+                p.background.b = (p.background.b + d * step).clamp(0.0, 1.0);
+            }
+            Options::Background(Channel::Alpha(_)) => {
+                p.background.a = (p.background.a + d * step).clamp(0.0, 1.0);
+            }
+            Options::Text(Channel::Red(_)) => {
+                p.text.r = (p.text.r + d * step).clamp(0.0, 1.0);
+            }
+            Options::Text(Channel::Green(_)) => {
+                p.text.g = (p.text.g + d * step).clamp(0.0, 1.0);
+            }
+            Options::Text(Channel::Blue(_)) => {
+                p.text.b = (p.text.b + d * step).clamp(0.0, 1.0);
+            }
+            Options::Text(Channel::Alpha(_)) => {
+                p.text.a = (p.text.a + d * step).clamp(0.0, 1.0);
+            }
+            Options::Primary(Channel::Red(_)) => {
+                p.primary.r = (p.primary.r + d * step).clamp(0.0, 1.0);
+            }
+            Options::Primary(Channel::Green(_)) => {
+                p.primary.g = (p.primary.g + d * step).clamp(0.0, 1.0);
+            }
+            Options::Primary(Channel::Blue(_)) => {
+                p.primary.b = (p.primary.b + d * step).clamp(0.0, 1.0);
+            }
+            Options::Primary(Channel::Alpha(_)) => {
+                p.primary.a = (p.primary.a + d * step).clamp(0.0, 1.0);
+            }
+            _ => {}
+        }
+        self.config.theme = Themes::Custom;
     }
 }

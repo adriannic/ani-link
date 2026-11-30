@@ -50,7 +50,7 @@ pub const SEARCH_SCROLLABLE_ID: &str = "search_scrollable";
 #[derive(Debug, Clone)]
 pub enum Message {
     UpdateSearch(String),
-    UpdateImage(Handle),
+    UpdateImage(Option<Handle>),
     Click(usize),
     Submit,
     KeyPressed(Key),
@@ -71,7 +71,10 @@ impl Page for SearchPage {
     #[allow(clippy::too_many_lines)]
     fn view(&self) -> iced::Element<'_, crate::app::Message> {
         let selected = self.selected;
-        let anime = &self.filtered_list[self.selected];
+        let anime = self
+            .filtered_list
+            .get(self.selected)
+            .map_or_default(ToOwned::to_owned);
         column![
             square_box(
                 column![
@@ -98,9 +101,9 @@ impl Page for SearchPage {
                         container(
                             Scrollable::new(Column::with_children(
                                 self.filtered_list.iter().enumerate().map(|(i, anime)| {
-                                    let name = anime.names[0].clone();
+                                    let name = &anime.title;
                                     Element::new(
-                                        transparent_button_cond(&name, || selected == i)
+                                        transparent_button_cond(name, || selected == i)
                                             .on_press(app::Message::Search(Message::Click(i))),
                                     )
                                 })
@@ -157,7 +160,7 @@ impl Page for SearchPage {
                                 column![
                                     column![
                                         Image::new(handle).width(Length::Fill),
-                                        text(&anime.names[0])
+                                        text(anime.title)
                                             .font(Font {
                                                 weight: iced::font::Weight::Bold,
                                                 ..Font::DEFAULT
@@ -169,7 +172,7 @@ impl Page for SearchPage {
                                             .align_x(Horizontal::Center)
                                             .align_y(Vertical::Bottom)
                                     ],
-                                    text(&anime.synopsis).width(Length::Fill)
+                                    text(anime.synopsis).width(Length::Fill)
                                 ]
                                 .spacing(6)
                                 .padding(6)
@@ -208,7 +211,7 @@ impl Page for SearchPage {
                     AppUpdate::Task(Task::batch(vec![self.scroll_to_index(), image_task]))
                 }
                 Message::UpdateImage(handle) => {
-                    self.image = Some(handle);
+                    self.image = handle;
                     AppUpdate::None
                 }
                 Message::Submit => AppUpdate::Task(focus_next()),
@@ -216,50 +219,11 @@ impl Page for SearchPage {
                     if self.selected != index {
                         self.selected = index;
                         self.image = None;
-                        let image_url = self
+                        if let Some(image_url) = self
                             .filtered_list
                             .get(index)
-                            .expect("No animes found")
-                            .image_url
-                            .clone();
-                        return AppUpdate::Task(Task::batch(vec![
-                            Task::perform(
-                                retrieve_image(self.client.clone(), image_url),
-                                |handle| app::Message::Search(Message::UpdateImage(handle)),
-                            ),
-                            self.scroll_to_index(),
-                        ]));
-                    }
-
-                    let anime = self.filtered_list[self.selected].clone();
-                    let scraper = self.config.scraper;
-                    let client = self.client.clone();
-
-                    AppUpdate::Task(Task::perform(
-                        async move {
-                            let episodes = scraper
-                                .try_get_episodes(&client, &anime.names[1])
-                                .await
-                                .unwrap();
-
-                            (anime.clone(), episodes)
-                        },
-                        |(anime, episodes)| {
-                            app::Message::Search(Message::Retrieved(anime, episodes))
-                        },
-                    ))
-                }
-                Message::KeyPressed(key) => match key.as_ref() {
-                    Key::Character("j") | Key::Named(ArrowDown) => {
-                        if self.selected < self.filtered_list.len() - 1 {
-                            self.selected += 1;
-                            self.image = None;
-                            let image_url = self
-                                .filtered_list
-                                .get(self.selected)
-                                .expect("No animes found")
-                                .image_url
-                                .clone();
+                            .map(|anime| anime.image_url.clone())
+                        {
                             return AppUpdate::Task(Task::batch(vec![
                                 Task::perform(
                                     retrieve_image(self.client.clone(), image_url),
@@ -268,46 +232,98 @@ impl Page for SearchPage {
                                 self.scroll_to_index(),
                             ]));
                         }
-                        AppUpdate::None
+                        return AppUpdate::None;
                     }
-                    Key::Character("k") | Key::Named(ArrowUp) => {
-                        if self.selected > 0 {
-                            self.selected -= 1;
-                            self.image = None;
-                            let image_url = self
-                                .filtered_list
-                                .get(self.selected)
-                                .expect("No animes found")
-                                .image_url
-                                .clone();
-                            return AppUpdate::Task(Task::batch(vec![
-                                Task::perform(
-                                    retrieve_image(self.client.clone(), image_url),
-                                    |handle| app::Message::Search(Message::UpdateImage(handle)),
-                                ),
-                                self.scroll_to_index(),
-                            ]));
-                        }
-                        AppUpdate::None
-                    }
-                    Key::Character("l") | Key::Named(ArrowRight | Enter) => {
-                        let anime = self.filtered_list[self.selected].clone();
+
+                    if let Some(anime) = self.filtered_list.get(self.selected) {
+                        let anime = anime.clone();
                         let scraper = self.config.scraper;
                         let client = self.client.clone();
 
-                        AppUpdate::Task(Task::perform(
+                        return AppUpdate::Task(Task::perform(
                             async move {
                                 let episodes = scraper
-                                    .try_get_episodes(&client, &anime.names[1])
+                                    .try_get_episodes(&client, &anime.slug)
                                     .await
-                                    .unwrap();
+                                    .unwrap_or_default();
 
                                 (anime.clone(), episodes)
                             },
                             |(anime, episodes)| {
                                 app::Message::Search(Message::Retrieved(anime, episodes))
                             },
-                        ))
+                        ));
+                    }
+                    AppUpdate::None
+                }
+                Message::KeyPressed(key) => match key.as_ref() {
+                    Key::Character("j") | Key::Named(ArrowDown) => {
+                        let old = self.selected;
+                        self.selected = self
+                            .selected
+                            .saturating_add(1)
+                            .clamp(0, self.filtered_list.len());
+
+                        if self.selected != old {
+                            self.image = None;
+                            if let Some(image_url) = self
+                                .filtered_list
+                                .get(self.selected)
+                                .map(|anime| anime.image_url.clone())
+                            {
+                                return AppUpdate::Task(Task::batch(vec![
+                                    Task::perform(
+                                        retrieve_image(self.client.clone(), image_url),
+                                        |handle| app::Message::Search(Message::UpdateImage(handle)),
+                                    ),
+                                    self.scroll_to_index(),
+                                ]));
+                            }
+                        }
+                        AppUpdate::None
+                    }
+                    Key::Character("k") | Key::Named(ArrowUp) => {
+                        if self.selected > 0 {
+                            self.selected = self.selected.saturating_sub(1);
+                            self.image = None;
+                            if let Some(image_url) = self
+                                .filtered_list
+                                .get(self.selected)
+                                .map(|anime| anime.image_url.clone())
+                            {
+                                return AppUpdate::Task(Task::batch(vec![
+                                    Task::perform(
+                                        retrieve_image(self.client.clone(), image_url),
+                                        |handle| app::Message::Search(Message::UpdateImage(handle)),
+                                    ),
+                                    self.scroll_to_index(),
+                                ]));
+                            }
+                        }
+                        AppUpdate::None
+                    }
+                    Key::Character("l") | Key::Named(ArrowRight | Enter) => {
+                        if let Some(anime) = self.filtered_list.get(self.selected) {
+                            let anime = anime.clone();
+
+                            let scraper = self.config.scraper;
+                            let client = self.client.clone();
+
+                            return AppUpdate::Task(Task::perform(
+                                async move {
+                                    let episodes = scraper
+                                        .try_get_episodes(&client, &anime.slug)
+                                        .await
+                                        .unwrap_or_default();
+
+                                    (anime.clone(), episodes)
+                                },
+                                |(anime, episodes)| {
+                                    app::Message::Search(Message::Retrieved(anime, episodes))
+                                },
+                            ));
+                        }
+                        AppUpdate::None
                     }
                     Key::Character("f" | "/") => {
                         self.selected = 0;
@@ -317,41 +333,46 @@ impl Page for SearchPage {
                         ]))
                     }
                     Key::Character("d") => {
-                        let anime = self.filtered_list[self.selected].clone();
-                        let episodes = TokioHandle::current()
-                            .block_on(
-                                self.config
-                                    .scraper
-                                    .try_get_episodes(&self.client, &anime.names[1]),
-                            )
-                            .expect("Couldn't get episodes");
+                        if let Some(anime) = self.filtered_list.get(self.selected) {
+                            let anime = anime.clone();
+                            let episodes = TokioHandle::current()
+                                .block_on(
+                                    self.config
+                                        .scraper
+                                        .try_get_episodes(&self.client, &anime.slug),
+                                )
+                                .unwrap_or_default();
 
-                        let _ = Notification::new()
-                            .summary("Ani-link")
-                            .body(&t!(
-                                "downloading-anime",
-                                count = episodes.len(),
-                                name = anime.names[0]
-                            ))
-                            .show()
-                            .is_ok();
+                            let _ = Notification::new()
+                                .summary("Ani-link")
+                                .body(&t!(
+                                    "downloading-anime",
+                                    count = episodes.len(),
+                                    name = anime.title
+                                ))
+                                .show()
+                                .is_ok();
 
-                        AppUpdate::Task(Task::perform(
-                            async move {
-                                episodes
-                                    .into_iter()
-                                    .map(|episode| DownloadToken {
-                                        name: anime.names[0].clone(),
-                                        slug: anime.names[1].clone(),
-                                        episode,
-                                    })
-                                    .collect_vec()
-                            },
-                            app::Message::Download,
-                        ))
+                            return AppUpdate::Task(Task::perform(
+                                async move {
+                                    episodes
+                                        .into_iter()
+                                        .map(|episode| DownloadToken {
+                                            name: anime.title.clone(),
+                                            slug: anime.slug.clone(),
+                                            episode,
+                                        })
+                                        .collect_vec()
+                                },
+                                app::Message::Download,
+                            ));
+                        }
+                        AppUpdate::None
                     }
                     Key::Character("s") => {
-                        self.stream_anime();
+                        if let Some(anime) = &self.filtered_list.get(self.selected) {
+                            self.stream_anime(anime);
+                        }
                         AppUpdate::None
                     }
                     Key::Character("q" | "h") | Key::Named(Escape | ArrowLeft) => {
@@ -399,6 +420,7 @@ impl SearchPage {
         }
 
         #[allow(clippy::cast_precision_loss)]
+        #[allow(clippy::as_conversions)]
         let offset = self.selected as f32 / list_len as f32;
 
         snap_to(
@@ -416,59 +438,50 @@ impl SearchPage {
             .as_slice()
             .into_par_iter()
             .filter_map(|anime| {
-                anime
-                    .names
-                    .clone()
+                vec![anime.title.as_str(), &anime.slug.as_str()]
                     .into_par_iter()
                     .map(|name| {
                         let name = name.to_lowercase();
                         let score = fuzzy_compare(&self.query, &name);
                         (name, score)
                     })
-                    .max_by(|a, b| {
-                        a.1.partial_cmp(&b.1)
-                            .expect("Error comparing f32 in sort_fuzzy")
-                    })
+                    .max_by(|a, b| a.1.partial_cmp(&b.1).unwrap_or(std::cmp::Ordering::Less))
                     .map(|(_, score)| (anime.clone(), score))
             })
             .collect::<Vec<_>>();
 
-        result.par_sort_by(|a, b| {
-            b.1.partial_cmp(&a.1)
-                .expect("Error comparing f32 in sort_fuzzy")
-        });
+        result.par_sort_by(|a, b| b.1.partial_cmp(&a.1).unwrap_or(std::cmp::Ordering::Less));
 
         self.filtered_list = result.into_iter().map(|(anime, _)| anime).collect();
         self.image = None;
-        let image_url = self
+        if let Some(image_url) = self
             .filtered_list
             .get(self.selected)
-            .expect("No animes found")
-            .image_url
-            .clone();
-        Task::perform(retrieve_image(self.client.clone(), image_url), |handle| {
-            app::Message::Search(Message::UpdateImage(handle))
-        })
+            .map(|anime| anime.image_url.clone())
+        {
+            return Task::perform(retrieve_image(self.client.clone(), image_url), |handle| {
+                app::Message::Search(Message::UpdateImage(handle))
+            });
+        }
+        Task::none()
     }
 
-    fn stream_anime(&self) {
-        let anime = &self.filtered_list[self.selected];
+    fn stream_anime(&self, anime: &Anime) {
         let viewable = TokioHandle::current()
             .block_on(
                 self.config
                     .scraper
-                    .try_get_episodes(&self.client, &anime.names[1]),
+                    .try_get_episodes(&self.client, &anime.slug),
             )
-            .expect("Couldn't get episodes")
+            .unwrap_or_default()
             .iter()
             .flat_map(|&episode| {
                 TokioHandle::current()
                     .block_on(self.config.scraper.try_get_mirrors(
                         &self.client,
-                        &anime.names[1],
+                        &anime.slug,
                         episode,
                     ))
-                    .expect("Couldn't get mirrors")
                     .iter()
                     .filter(|mirror| WHITELIST.iter().any(|elem| mirror.contains(elem)))
                     .map(ToOwned::to_owned)
@@ -476,13 +489,12 @@ impl SearchPage {
             })
             .join("\n");
 
-        let mut path = temp_dir();
-        path.push("ani-link");
-        create_dir_all(path.clone()).expect("couldn't create tmp dir");
+        let path = temp_dir().join("ani-link");
+        #[allow(clippy::expect_used)]
+        create_dir_all(&path).expect("couldn't create tmp dir");
 
-        path.push("playlist.txt");
-
-        write(&path, viewable).expect("Couldn't create playlist file");
+        #[allow(clippy::expect_used)]
+        write(path.join("playlist.txt"), viewable).expect("Couldn't create playlist file");
 
         let mut command = Command::new(format!(
             "syncplay{}",
@@ -493,6 +505,7 @@ impl SearchPage {
             }
         ));
 
+        #[allow(clippy::expect_used)]
         let success = command
             .arg("--load-playlist-from-file")
             .arg(path.to_str().expect("Couldn't convert path to string"))
@@ -511,19 +524,10 @@ impl SearchPage {
     }
 }
 
-pub async fn retrieve_image(client: Client, image_url: String) -> Handle {
-    Handle::from_bytes(
-        tokio::spawn(async move {
-            client
-                .get(image_url)
-                .send()
-                .await
-                .expect("Error sending request for image")
-                .bytes()
-                .await
-                .expect("Error converting image data to bytes")
-        })
-        .await
-        .expect("Thread couldn't be joined"),
-    )
+pub async fn retrieve_image(client: Client, image_url: String) -> Option<Handle> {
+    Some(Handle::from_bytes(
+        tokio::spawn(async move { client.get(image_url).send().await.ok()?.bytes().await.ok() })
+            .await
+            .ok()??,
+    ))
 }
