@@ -281,7 +281,9 @@ impl App {
                     .expect("Couldn't send download token");
             }
 
-            Task::none()
+            Task::perform(tokio::time::sleep(Duration::from_millis(100)), |()| {
+                Message::Update
+            })
         } else {
             let update = self.page.update(message);
             match update {

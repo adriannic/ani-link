@@ -25,7 +25,6 @@ use iced::{
         key::Named::{ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Enter, Escape},
     },
     never,
-    time::{self, Duration},
     widget::{
         Column, Id, Scrollable, column, container,
         operation::snap_to,
@@ -256,15 +255,12 @@ impl Page for EpisodesPage {
     }
 
     fn subscription(&self) -> iced::Subscription<crate::app::Message> {
-        Subscription::batch(vec![
-            time::every(Duration::from_millis(100)).map(|_| app::Message::Update),
-            event::listen_with(move |event, status, _| match (event, status) {
-                (Event::Keyboard(KeyPressed { key, .. }), Status::Ignored) => {
-                    Some(app::Message::Episodes(Message::KeyPressed(key)))
-                }
-                _ => None,
-            }),
-        ])
+        event::listen_with(move |event, status, _| match (event, status) {
+            (Event::Keyboard(KeyPressed { key, .. }), Status::Ignored) => {
+                Some(app::Message::Episodes(Message::KeyPressed(key)))
+            }
+            _ => None,
+        })
     }
 
     fn theme(&self) -> iced::Theme {

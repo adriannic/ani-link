@@ -1,7 +1,7 @@
 use std::{fmt, mem, process::exit, sync::atomic::Ordering};
 
 use iced::{
-    Event, Font, Length, Subscription, Task,
+    Event, Font, Length, Task,
     alignment::Horizontal,
     event::{self, Status},
     keyboard::{
@@ -265,20 +265,16 @@ impl Page for MainMenuPage {
     }
 
     fn subscription(&self) -> iced::Subscription<app::Message> {
-        let mut subscriptions =
-            vec![time::every(Duration::from_millis(100)).map(|_| app::Message::Update)];
-
-        if !self.waiting {
-            subscriptions.push(event::listen_with(move |event, status, _| {
-                match (event, status) {
-                    (Event::Keyboard(KeyPressed { key, .. }), Status::Ignored) => {
-                        Some(app::Message::MainMenu(Message::KeyPressed(key)))
-                    }
-                    _ => None,
+        if self.waiting {
+            time::every(Duration::from_millis(100)).map(|_| app::Message::Update)
+        } else {
+            event::listen_with(move |event, status, _| match (event, status) {
+                (Event::Keyboard(KeyPressed { key, .. }), Status::Ignored) => {
+                    Some(app::Message::MainMenu(Message::KeyPressed(key)))
                 }
-            }));
+                _ => None,
+            })
         }
-        Subscription::batch(subscriptions)
     }
 
     fn theme(&self) -> iced::Theme {
